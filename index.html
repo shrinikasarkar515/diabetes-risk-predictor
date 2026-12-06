@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diabetes Risk Predictor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Caveat:wght@500;700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a logbook page. Ruled patient sheet on the left, glucometer readout on the right, ballpoint margin notes. */
+:root{
+  --bg:#EDF0F2;
+  --surface:#F8F9FA;
+  --ink:#16232B;
+  --muted:#566872;
+  --line:#C9D2D8;
+  --accent:#2447A8;
+  --on-accent:#FFFFFF;
+  --hi:#C2432B;
+  --lo:#2B7A55;
+  --lcd:#CBD8B8;
+  --lcd-ink:#1E2C16;
+  --bezel:#222B30;
+  --bezel-text:#8FA1A8;
+  --font-display:'Bricolage Grotesque',system-ui,sans-serif;
+  --font-body:'Instrument Sans',system-ui,sans-serif;
+  --font-hand:'Caveat','Segoe Print','Bradley Hand',cursive;
+  --font-mono:'JetBrains Mono',ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#10171B;--surface:#162026;--ink:#E4ECEF;--muted:#92A5AE;--line:#2A3942;
+    --accent:#94AEF2;--on-accent:#0E1520;--hi:#F2876F;--lo:#62C48F;
+    --lcd:#B9C9A6;--lcd-ink:#1E2C16;--bezel:#0B1013;--bezel-text:#6F838B;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#10171B;--surface:#162026;--ink:#E4ECEF;--muted:#92A5AE;--line:#2A3942;
+  --accent:#94AEF2;--on-accent:#0E1520;--hi:#F2876F;--lo:#62C48F;
+  --lcd:#B9C9A6;--lcd-ink:#1E2C16;--bezel:#0B1013;--bezel-text:#6F838B;
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{
+  margin:0;
+  background:var(--bg);color:var(--ink);
+  font-family:var(--font-body);font-size:1.0625rem;line-height:1.55;
+  padding-block:0 3rem;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+.wrap{max-width:1080px;margin-inline:auto}
+a{color:var(--accent);text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3{font-family:var(--font-display);text-wrap:balance;margin:0;line-height:1.1;letter-spacing:-0.02em}
+h1{font-weight:700;font-size:clamp(2.25rem,6vw,4rem);max-width:17ch}
+h2{font-weight:700;font-size:clamp(1.55rem,3.2vw,2.15rem)}
+p{margin:0}
+.eyebrow{font-family:var(--font-mono);font-size:.76rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin-bottom:.9rem}
+
+/* top bar */
+.top{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;justify-content:space-between;align-items:baseline;padding-block:1.25rem;border-bottom:1px solid var(--line)}
+.brand{font-family:var(--font-display);font-weight:700;font-size:1.05rem;letter-spacing:-0.01em}
+.top nav{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;font-size:.92rem}
+.top nav a{color:var(--muted);text-decoration:none}
+.top nav a:hover{color:var(--ink);text-decoration:underline}
+
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:1.5rem 3rem;align-items:end;padding-block:3rem 2.5rem}
+.lead{max-width:52ch;margin-top:1.4rem;color:var(--muted);font-size:1.125rem}
+.scribble{position:relative;white-space:nowrap}
+.scribble svg{position:absolute;left:0;bottom:-.16em;width:100%;height:.28em;overflow:visible}
+.scribble path{fill:none;stroke:var(--accent);stroke-width:3;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.note{font-family:var(--font-hand);font-weight:700;color:var(--accent);font-size:1.5rem;line-height:1.1;max-width:15rem;transform:rotate(-2.5deg);justify-self:start}
+.note svg{display:block;width:74px;height:46px;margin-top:.35rem;margin-left:.5rem;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+
+/* sections */
+section{padding-block:2.75rem}
+.section-head{margin-bottom:1.75rem;max-width:40rem}
+.section-head h2{margin-top:.1rem}
+
+/* calculator */
+.try{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:2rem 3rem;align-items:start}
+.sheet{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:1.25rem 1.25rem 1rem;min-width:0}
+.sheet-head{display:flex;flex-wrap:wrap;gap:.75rem 1rem;justify-content:space-between;align-items:center;margin-bottom:.5rem}
+.sheet-head h3{font-size:1.3rem}
+.presets{display:flex;flex-wrap:wrap;gap:.4rem}
+.chip{font:inherit;font-size:.8rem;line-height:1.25;padding:.38rem .6rem;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:3px;cursor:pointer;text-align:left}
+.chip:hover{border-color:var(--muted)}
+.chip[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 6.75rem;gap:.75rem;align-items:end;padding-block:.7rem;border-bottom:1px solid var(--line)}
+.row label{display:flex;flex-direction:column;min-width:0}
+.lab{font-weight:600}
+.hint{font-size:.82rem;color:var(--muted);line-height:1.3}
+.row input{
+  width:100%;min-width:0;font-family:var(--font-mono);font-size:1.1rem;font-weight:600;text-align:right;
+  color:var(--ink);background:transparent;border:0;border-bottom:2px solid var(--ink);border-radius:0;
+  padding:.25rem .1rem;font-variant-numeric:tabular-nums;
+}
+.row input:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-bottom-color:var(--accent)}
+.sheet-foot{font-size:.84rem;color:var(--muted);margin-top:.9rem}
+
+/* glucometer readout */
+.device{background:var(--bezel);border-radius:26px 26px 44px 44px;padding:1rem 1rem 1.1rem}
+.screen{background:var(--lcd);color:var(--lcd-ink);border-radius:8px;padding:1rem 1.1rem 1.1rem;box-shadow:inset 0 2px 7px rgba(0,0,0,.28);font-family:var(--font-mono)}
+.screen-top{display:flex;justify-content:space-between;align-items:center;gap:.5rem;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase}
+.status{padding:.18rem .5rem;font-weight:600;letter-spacing:.08em}
+.status[data-state="high"]{background:var(--lcd-ink);color:var(--lcd)}
+.status[data-state="low"]{border:2px solid var(--lcd-ink);padding:.1rem .45rem}
+.big{font-size:clamp(3.6rem,12vw,5.6rem);font-weight:600;line-height:1;letter-spacing:-0.04em;margin-block:.7rem .95rem;font-variant-numeric:tabular-nums}
+.big small{font-size:.38em;margin-left:.15em;letter-spacing:0}
+.scale{position:relative;height:12px;background:color-mix(in srgb,var(--lcd-ink) 18%,transparent)}
+.fill{position:absolute;inset:0 auto 0 0;width:0;background:var(--lcd-ink)}
+.cut{position:absolute;left:50%;top:-5px;bottom:-5px;width:2px;margin-left:-1px;background:var(--lcd-ink)}
+.ticks{display:flex;justify-content:space-between;font-size:.68rem;margin-top:.5rem}
+.bezel-label{color:var(--bezel-text);font-family:var(--font-mono);font-size:.66rem;letter-spacing:.16em;text-align:center;margin-top:.8rem}
+.verdict{margin-top:1.1rem;font-size:.98rem}
+
+.contrib-wrap{margin-top:1.75rem;padding-top:1.25rem;border-top:1px solid var(--line)}
+.contrib-wrap h3{font-size:1.15rem}
+.contrib-wrap .cap{font-size:.86rem;color:var(--muted);margin:.25rem 0 .8rem}
+.crow{display:grid;grid-template-columns:6.5rem minmax(0,1fr) 3rem;gap:.6rem;align-items:center;padding-block:.22rem;font-size:.9rem}
+.ctrack{position:relative;height:14px}
+.ctrack::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--muted)}
+.bar{position:absolute;top:2px;bottom:2px;width:0}
+.bar.up{left:50%;background:var(--hi)}
+.bar.down{right:50%;background:var(--lo)}
+.cval{font-family:var(--font-mono);font-size:.8rem;text-align:right;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:no-preference){.bar,.fill{transition:width .25s ease}}
+
+/* data */
+.split2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:2rem 3.5rem;align-items:start}
+.prose p+p{margin-top:1rem}
+.prose{max-width:52ch}
+.prose .note{margin-top:1.5rem}
+.fig{min-width:0}
+.fig h3{font-size:1.15rem}
+.fig .cap{font-size:.86rem;color:var(--muted);margin:.25rem 0 .9rem}
+.zrow{display:grid;grid-template-columns:7.5rem minmax(0,1fr) 2.6rem;gap:.7rem;align-items:center;padding-block:.35rem;font-size:.92rem}
+.ztrack{position:relative;height:16px;background:var(--line)}
+.ztrack i{position:absolute;inset:0 auto 0 0;background:var(--accent);min-width:2px}
+.zn{font-family:var(--font-mono);font-size:.82rem;text-align:right;font-variant-numeric:tabular-nums}
+.split{display:flex;height:2.4rem;margin-top:.4rem;font-family:var(--font-mono);font-size:.78rem;font-weight:600}
+.split span{display:flex;align-items:center;padding-inline:.6rem;min-width:0;white-space:nowrap;overflow:hidden}
+.split .no{background:var(--line);color:var(--ink)}
+.split .yes{background:var(--accent);color:var(--on-accent)}
+.fig+.fig{margin-top:2.25rem}
+
+/* method */
+.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:2rem minmax(0,1fr);gap:.5rem;padding-block:.85rem;border-bottom:1px solid var(--line)}
+.steps li:first-child{border-top:1px solid var(--line)}
+.steps li::before{content:counter(s);font-family:var(--font-mono);font-weight:600;color:var(--accent)}
+.steps b{font-weight:600}
+.steps span{display:block;color:var(--muted);font-size:.95rem}
+.code{min-width:0}
+.code .cap{font-size:.86rem;color:var(--muted);margin-bottom:.6rem}
+pre{margin:0;overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:1rem;font-family:var(--font-mono);font-size:.82rem;line-height:1.6;tab-size:4}
+.code .note{margin-top:1.4rem}
+
+/* limits */
+.limits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.75rem 3rem}
+.limits h3{font-size:1.1rem;margin-bottom:.35rem}
+.limits p{color:var(--muted);max-width:46ch}
+
+footer{border-top:1px solid var(--line);padding-top:1.25rem;font-size:.86rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:.4rem 2rem;justify-content:space-between}
+
+@media (max-width:860px){
+  .hero,.try,.split2,.limits{grid-template-columns:minmax(0,1fr)}
+  .hero{padding-block:2rem 1.5rem}
+  .note{justify-self:start}
+  section{padding-block:2rem}
+}
+@media (max-width:480px){
+  .crow{grid-template-columns:5.6rem minmax(0,1fr) 2.8rem}
+  .zrow{grid-template-columns:6.4rem minmax(0,1fr) 2.4rem}
+  .row{grid-template-columns:minmax(0,1fr) 5.75rem}
+  .sheet{padding-inline:1rem}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <span class="brand">Diabetes Risk Predictor</span>
+  <nav aria-label="Sections">
+    <a href="#try">Calculator</a>
+    <a href="#data">The data</a>
+    <a href="#method">Method</a>
+    <a href="#limits">Limits</a>
+  </nav>
+</header>
+
+<div class="hero">
+  <div>
+    <p class="eyebrow">AIML mini project · Pima Indians Diabetes Database</p>
+    <h1>Can eight clinical <span class="scribble">numbers<svg viewBox="0 0 120 12" preserveAspectRatio="none" aria-hidden="true"><path d="M2 8 C 18 2, 36 12, 58 6 S 98 3, 118 8"/></svg></span> say who is at risk of diabetes?</h1>
+    <p class="lead">I trained two classifiers on 768 patient records and built a small calculator on top. Enter a patient's measurements below to get an estimated risk, plus a breakdown of what pushed the number up or down.</p>
+  </div>
+  <p class="note">Try changing glucose first. It moves the result the most.
+    <svg viewBox="0 0 74 46" aria-hidden="true"><path d="M6 6 C 14 30, 34 40, 64 38"/><path d="M52 28 L 65 38 L 50 44"/></svg>
+  </p>
+</div>
+
+<section id="try" aria-labelledby="try-h">
+  <div class="section-head">
+    <p class="eyebrow">The calculator</p>
+    <h2 id="try-h">Fill in a patient sheet, read the meter</h2>
+  </div>
+
+  <div class="try">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h3>Patient sheet</h3>
+        <div class="presets" role="group" aria-label="Load a patient from the dataset">
+          <button type="button" class="chip" id="pa" aria-pressed="true" data-vals="6,148,72,35,125,33.6,0.627,50">Dataset row 1 (labelled diabetic)</button>
+          <button type="button" class="chip" id="pb" aria-pressed="false" data-vals="1,85,66,29,125,26.6,0.351,31">Dataset row 2 (labelled not diabetic)</button>
+        </div>
+      </div>
+
+      <form id="form" autocomplete="off" novalidate>
+        <div class="row"><label for="preg"><span class="lab">Pregnancies</span><span class="hint">times pregnant</span></label><input id="preg" type="number" inputmode="decimal" step="1" min="0" value="6"></div>
+        <div class="row"><label for="glu"><span class="lab">Glucose</span><span class="hint">mg/dL, 2 hours into a glucose tolerance test</span></label><input id="glu" type="number" inputmode="decimal" step="1" min="0" value="148"></div>
+        <div class="row"><label for="bp"><span class="lab">Blood pressure</span><span class="hint">diastolic, mm Hg</span></label><input id="bp" type="number" inputmode="decimal" step="1" min="0" value="72"></div>
+        <div class="row"><label for="skin"><span class="lab">Skin thickness</span><span class="hint">triceps skin fold, mm</span></label><input id="skin" type="number" inputmode="decimal" step="1" min="0" value="35"></div>
+        <div class="row"><label for="ins"><span class="lab">Insulin</span><span class="hint">2-hour serum insulin, µU/mL</span></label><input id="ins" type="number" inputmode="decimal" step="1" min="0" value="125"></div>
+        <div class="row"><label for="bmi"><span class="lab">BMI</span><span class="hint">kg/m²</span></label><input id="bmi" type="number" inputmode="decimal" step="0.1" min="0" value="33.6"></div>
+        <div class="row"><label for="dpf"><span class="lab">Pedigree score</span><span class="hint">family-history score, 0.08 to 2.42 in the data</span></label><input id="dpf" type="number" inputmode="decimal" step="0.001" min="0" value="0.627"></div>
+        <div class="row"><label for="age"><span class="lab">Age</span><span class="hint">years, 21 to 81 in the data</span></label><input id="age" type="number" inputmode="decimal" step="1" min="0" value="50"></div>
+      </form>
+      <p class="sheet-foot">A 0 in glucose, blood pressure, skin thickness, insulin or BMI is treated as a missing value, the same way the notebook cleans the data.</p>
+    </div>
+
+    <div>
+      <div class="device">
+        <div class="screen">
+          <div class="screen-top">
+            <span>Estimated risk</span>
+            <span class="status" id="status" data-state="high">High risk</span>
+          </div>
+          <div class="big" id="big" aria-hidden="true">70.8<small>%</small></div>
+          <div class="scale" aria-hidden="true"><div class="fill" id="fill" style="width:70.8%"></div><div class="cut"></div></div>
+          <div class="ticks" aria-hidden="true"><span>0</span><span>cut-off 50</span><span>100</span></div>
+        </div>
+        <div class="bezel-label">RISK METER</div>
+      </div>
+      <p class="verdict" id="verdict" aria-live="polite">At 70.8%, this is over the 50% cut-off the notebook uses, so the patient would be flagged as high risk.</p>
+
+      <div class="contrib-wrap">
+        <h3>What moved the estimate</h3>
+        <p class="cap">Each bar is that measurement's push on the score, compared with an average patient. Red raises risk, green lowers it.</p>
+        <div id="contribs"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="data" aria-labelledby="data-h">
+  <div class="section-head">
+    <p class="eyebrow">The data</p>
+    <h2 id="data-h">768 patients, and a lot of zeros that can't be real</h2>
+  </div>
+  <div class="split2">
+    <div class="prose">
+      <p>The dataset comes from the National Institute of Diabetes and Digestive and Kidney Diseases. Each row is one patient with eight measurements and a label: diabetes within five years, or not.</p>
+      <p>The catch is that missing values were stored as 0. A skin fold of 0 mm or an insulin level of 0 is not a measurement, it is a gap. If you train on them as they are, the model learns from numbers nobody measured, so I swapped each zero for the column's median first.</p>
+      <p class="note">A diastolic pressure of 0 isn't a patient. It's a blank.
+        <svg viewBox="0 0 74 46" aria-hidden="true" style="transform:rotate(-30deg) scaleX(-1)"><path d="M6 6 C 14 30, 34 40, 64 38"/><path d="M52 28 L 65 38 L 50 44"/></svg>
+      </p>
+    </div>
+
+    <div>
+      <div class="fig">
+        <h3>Zeros per column</h3>
+        <p class="cap">Full bar is all 768 patients.</p>
+        <div class="zrow"><span>Insulin</span><div class="ztrack"><i style="width:48.7%"></i></div><span class="zn">374</span></div>
+        <div class="zrow"><span>Skin thickness</span><div class="ztrack"><i style="width:29.6%"></i></div><span class="zn">227</span></div>
+        <div class="zrow"><span>Blood pressure</span><div class="ztrack"><i style="width:4.6%"></i></div><span class="zn">35</span></div>
+        <div class="zrow"><span>BMI</span><div class="ztrack"><i style="width:1.4%"></i></div><span class="zn">11</span></div>
+        <div class="zrow"><span>Glucose</span><div class="ztrack"><i style="width:0.65%"></i></div><span class="zn">5</span></div>
+      </div>
+      <div class="fig">
+        <h3>How the labels split</h3>
+        <p class="cap">Always guessing "no diabetes" would already be right 65% of the time. Any model has to beat that.</p>
+        <div class="split" role="img" aria-label="500 of 768 patients without diabetes, 268 with diabetes"><span class="no" style="width:65.1%">500 no</span><span class="yes" style="width:34.9%">268 yes</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="method" aria-labelledby="method-h">
+  <div class="section-head">
+    <p class="eyebrow">The method</p>
+    <h2 id="method-h">From CSV to a risk score in five steps</h2>
+  </div>
+  <div class="split2">
+    <ol class="steps">
+      <li><div><b>Load</b><span>Read the CSV into pandas: 768 rows, 8 measurements and an Outcome column.</span></div></li>
+      <li><div><b>Clean</b><span>Turn the impossible zeros into missing values, then fill them with the column median.</span></div></li>
+      <li><div><b>Split</b><span>80% train and 20% test, stratified so both halves keep the same share of diabetic patients. That gives 614 patients to learn from and 154 to test on.</span></div></li>
+      <li><div><b>Train two models</b><span>Logistic regression on scaled features, and a random forest of 200 trees on the raw ones, since trees don't care about scale.</span></div></li>
+      <li><div><b>Evaluate</b><span>Accuracy, a classification report, a confusion matrix and the forest's feature importances.</span></div></li>
+    </ol>
+    <div class="code">
+      <p class="cap">The cleaning step from the notebook</p>
+<pre><code>for c in ["Glucose", "BloodPressure", "SkinThickness",
+          "Insulin", "BMI"]:
+    df[c] = df[c].replace(0, np.nan)
+    df[c] = df[c].fillna(df[c].median())</code></pre>
+      <p class="note">Median, not mean. A few huge insulin values would drag a mean way up.</p>
+    </div>
+  </div>
+</section>
+
+<section id="limits" aria-labelledby="limits-h">
+  <div class="section-head">
+    <p class="eyebrow">The limits</p>
+    <h2 id="limits-h">What this model can and can't tell you</h2>
+  </div>
+  <div class="limits">
+    <div>
+      <h3>Who is in the data</h3>
+      <p>All 768 patients are women, at least 21 years old, of Pima Indian heritage. The model has seen no one else, so don't expect it to carry over to other groups.</p>
+    </div>
+    <div>
+      <h3>How good it is</h3>
+      <p>Models on this dataset usually land between 75% and 78% accuracy. That beats the 65% you get by always guessing "no", and it is still wrong for roughly one patient in four.</p>
+    </div>
+    <div>
+      <h3>About the calculator above</h3>
+      <p>A random forest can't run inside a web page, so the calculator uses a simplified logistic formula. Its weights are set by hand to roughly match what a logistic regression learns on this data. Its numbers will differ a little from the notebook's.</p>
+    </div>
+    <div>
+      <h3>Not medical advice</h3>
+      <p>This is a classroom project. It cannot diagnose anyone. Anyone worried about diabetes should get a proper blood test from a doctor.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <span>Built with Python, pandas and scikit-learn.</span>
+  <span>Data: Pima Indians Diabetes Database, NIDDK.</span>
+</footer>
+
+</div>
+
+<script>
+(function(){
+  // Simplified logistic formula. Weights are per standard deviation, set by hand
+  // to roughly match what logistic regression learns on the Pima data.
+  var B = -0.85;
+  var F = [
+    {id:'preg', name:'Pregnancies',    mean:3.85,  sd:3.37, w: 0.35},
+    {id:'glu',  name:'Glucose',        mean:121.7, sd:30.5, w: 1.10},
+    {id:'bp',   name:'Blood pressure', mean:72.4,  sd:12.1, w:-0.15},
+    {id:'skin', name:'Skin thickness', mean:29.1,  sd:8.8,  w: 0.03},
+    {id:'ins',  name:'Insulin',        mean:140.7, sd:86.4, w:-0.05},
+    {id:'bmi',  name:'BMI',            mean:32.5,  sd:6.9,  w: 0.60},
+    {id:'dpf',  name:'Pedigree score', mean:0.47,  sd:0.33, w: 0.30},
+    {id:'age',  name:'Age',            mean:33.2,  sd:11.8, w: 0.20}
+  ];
+  var ZERO_IS_MISSING = ['glu','bp','skin','ins','bmi'];
+  var BAR_FULL = 1.6;
+
+  var $ = function(id){ return document.getElementById(id); };
+
+  var contribs = $('contribs');
+  contribs.innerHTML = F.map(function(f){
+    return '<div class="crow"><span>' + f.name + '</span>' +
+      '<div class="ctrack"><div class="bar" id="bar-' + f.id + '"></div></div>' +
+      '<span class="cval" id="cv-' + f.id + '">0.00</span></div>';
+  }).join('');
+
+  function read(f){
+    var v = parseFloat($(f.id).value);
+    if (!isFinite(v)) return f.mean;
+    if (v <= 0 && ZERO_IS_MISSING.indexOf(f.id) > -1) return f.mean;
+    return v;
+  }
+
+  function update(){
+    var logit = B;
+    F.forEach(function(f){
+      var z = (read(f) - f.mean) / f.sd;
+      z = Math.max(-5, Math.min(5, z));
+      var c = f.w * z;
+      logit += c;
+      var bar = $('bar-' + f.id);
+      var width = Math.min(Math.abs(c) / BAR_FULL, 1) * 50;
+      bar.className = 'bar ' + (c >= 0 ? 'up' : 'down');
+      bar.style.width = (Math.abs(c) < 0.005 ? 0 : width) + '%';
+      $('cv-' + f.id).textContent = (c >= 0 ? '+' : '−') + Math.abs(c).toFixed(2);
+    });
+    var p = 1 / (1 + Math.exp(-logit));
+    var pct = (p * 100).toFixed(1);
+    var high = p >= 0.5;
+    $('big').innerHTML = pct + '<small>%</small>';
+    $('fill').style.width = pct + '%';
+    var st = $('status');
+    st.textContent = high ? 'High risk' : 'Low risk';
+    st.setAttribute('data-state', high ? 'high' : 'low');
+    $('verdict').textContent = high
+      ? 'At ' + pct + '%, this is over the 50% cut-off the notebook uses, so the patient would be flagged as high risk.'
+      : 'At ' + pct + '%, this is under the 50% cut-off the notebook uses, so the patient would not be flagged.';
+  }
+
+  var presets = [$('pa'), $('pb')];
+  function setPressed(btn){
+    presets.forEach(function(b){ b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+  }
+  presets.forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var vals = btn.getAttribute('data-vals').split(',');
+      F.forEach(function(f, i){ $(f.id).value = vals[i]; });
+      setPressed(btn);
+      update();
+    });
+  });
+
+  $('form').addEventListener('input', function(){ setPressed(null); update(); });
+  $('form').addEventListener('submit', function(e){ e.preventDefault(); });
+
+  update();
+})();
+</script>
+</body>
+</html>
