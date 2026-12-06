@@ -4,7 +4,7 @@ An AIML mini project that estimates diabetes risk from eight clinical measuremen
 
 ## Live demo
 
-https://YOUR-USERNAME.github.io/diabetes-risk-predictor/
+https://shrinikasarkar515.github.io/diabetes-risk-predictor/
 
 ## What it does
 
@@ -17,7 +17,7 @@ https://YOUR-USERNAME.github.io/diabetes-risk-predictor/
 ## Files
 
 - `index.html`: the project website
-- `diabetes_risk_prediction.ipynb`: the Google Colab notebook
+- `diabetes.ipynb`: the Google Colab notebook
 
 ## Run the notebook
 
